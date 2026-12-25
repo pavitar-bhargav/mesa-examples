@@ -80,3 +80,37 @@ def test_server_utilization_includes_unfinished_service():
     assert model.server_utilization == 5 / 6
     model.run_until(5)
     assert model.server_utilization == 6 / 10
+
+
+def test_charts_seeded_reproducibility():
+    """Charts models initialized with the same rng seed produce identical runs."""
+    charts = importlib.import_module("examples.charts.charts.model")
+
+    model_a = charts.Charts(height=5, width=5, init_people=10, rng=42)
+    model_b = charts.Charts(height=5, width=5, init_people=10, rng=42)
+
+    initial_a = [(agent.cell.coordinate, agent.wallet) for agent in model_a.agents]
+    initial_b = [(agent.cell.coordinate, agent.wallet) for agent in model_b.agents]
+    assert initial_a == initial_b
+
+    model_a.run_for(10)
+    model_b.run_for(10)
+
+    final_a = [
+        (agent.cell.coordinate, agent.wallet, agent.savings, agent.loans)
+        for agent in model_a.agents
+    ]
+    final_b = [
+        (agent.cell.coordinate, agent.wallet, agent.savings, agent.loans)
+        for agent in model_b.agents
+    ]
+    assert final_a == final_b
+
+    data_a = model_a.datacollector.get_model_vars_dataframe()
+    data_b = model_b.datacollector.get_model_vars_dataframe()
+    assert data_a.equals(data_b)
+
+    # A different seed should produce a different starting state.
+    model_c = charts.Charts(height=5, width=5, init_people=10, rng=99)
+    initial_c = [(agent.cell.coordinate, agent.wallet) for agent in model_c.agents]
+    assert initial_c != initial_a
